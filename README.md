@@ -49,6 +49,12 @@ Réglages (Paramètres > Conversations) :
 - Monde : thème par défaut, orateur automatique.
 - Chaque utilisateur : position (haut, bas ou **libre**) et taille des portraits. En mode libre, la bande devient une petite fenêtre qu’on déplace par son titre, n’importe où sur l’écran ; sa position est mémorisée. Boutons − / + pour la taille, bouton flèches pour passer en mode libre, bouton pour réduire.
 
+## Aperçus
+
+<p align="center"><img src=".github/previews/apercu-conversations.png" alt="Conversation avec un PNJ" width="85%"></p>
+
+<p align="center"><img src=".github/previews/atelier-du-gardien.png" alt="Habillage Atelier du Gardien" width="85%"></p>
+
 ## Installation
 Manifeste : `https://github.com/magisterphamtom/conversations-pnj/releases/latest/download/module.json`
 
