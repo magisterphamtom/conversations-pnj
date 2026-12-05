@@ -522,6 +522,27 @@ const Stage = {
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
+/** Les investigateurs de l'époque (personnages des joueurs) : réglage de la Bascule d'époque, sinon personnages appartenant à un joueur.
+ *  Pour chacun : le joueur et s'il est connecté. */
+function investigateurs(era) {
+  const parUuid = new Map();
+  const ajouter = (a, u) => { if (!a || a.type === "npc") return; const x = parUuid.get(a.uuid) ?? { actor: a, joueurs: [] }; if (u && !x.joueurs.includes(u)) x.joueurs.push(u); parUuid.set(a.uuid, x); };
+  const joueurs = game.users.filter((u) => !u.isGM);
+  if (active("coc7-bascule-epoque")) {
+    try { const c = game.settings.get("coc7-bascule-epoque", "characters") ?? {}; for (const u of joueurs) ajouter(game.actors.get(c[u.id]?.[era]), u); } catch (err) { /* rien */ }
+  }
+  for (const a of game.actors) {
+    if (a.type !== "character") continue;
+    const e = a.flags?.["coc7-luck-tracker"]?.era;
+    if (e && e !== era) continue;
+    const proprio = joueurs.filter((u) => a.testUserPermission(u, "OWNER"));
+    if (!proprio.length) continue;
+    if (!e && parUuid.size && !proprio.some((u) => u.character?.id === a.id)) continue;
+    for (const u of proprio) ajouter(a, u);
+  }
+  return [...parUuid.values()].sort((x, y) => x.actor.name.localeCompare(y.actor.name, "fr"));
+}
+
 class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static instance = null;
 
@@ -545,7 +566,9 @@ class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       clear: ManagerApp.#clear,
       savePreset: ManagerApp.#savePreset,
       loadPreset: ManagerApp.#loadPreset,
-      deletePreset: ManagerApp.#deletePreset
+      deletePreset: ManagerApp.#deletePreset,
+      toggleInv: ManagerApp.#toggleInv,
+      addPresents: ManagerApp.#addPresents
     }
   };
 
@@ -569,6 +592,12 @@ class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         { id: "1933", label: "Années 30 (Art Déco)", selected: state.era === "1933" },
         { id: "modern", label: "Moderne (écran polaire)", selected: state.era === "modern" }
       ],
+      investigateurs: investigateurs(era).map(({ actor, joueurs }) => ({
+        uuid: actor.uuid, name: actor.name, img: actor.img && !actor.img.includes("mystery-man") ? actor.img : (actor.prototypeToken?.texture?.src ?? actor.img),
+        dans: state.participants.some((p) => p.actorUuid === actor.uuid),
+        connecte: joueurs.some((u) => u.active),
+        joueur: joueurs.map((u) => u.name).join(", ")
+      })),
       participants: state.participants.map((p, i) => ({ ...p, index: i + 1, speaking: p.id === state.speaker, first: i === 0, last: i === state.participants.length - 1 })),
       presets: game.settings.get(ID, "presets") ?? [],
       hasPresets: (game.settings.get(ID, "presets") ?? []).length > 0
@@ -635,6 +664,22 @@ class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (i < 0) return;
     const patch = fn(state, i) ?? {};
     await setState({ participants: state.participants, ...patch });
+  }
+
+  /** Clic sur un investigateur : il entre dans la conversation, ou en sort. */
+  static async #toggleInv(ev, t) {
+    const uuid = t.dataset.uuid; const state = getState();
+    const i = state.participants.findIndex((p) => p.actorUuid === uuid);
+    if (i >= 0) { const [p] = state.participants.splice(i, 1); await setState({ participants: state.participants, ...(state.speaker === p.id ? { speaker: null } : {}) }); return; }
+    const a = await fromUuid(uuid); if (a) await addActors([a]);
+  }
+  /** Tous les investigateurs des joueurs connectés. */
+  static async #addPresents() {
+    const era = eraOf(getState());
+    const liste = investigateurs(era).filter((x) => x.joueurs.some((u) => u.active)).map((x) => x.actor);
+    if (!liste.length) return ui.notifications.info("Conversation : aucun joueur connecté n'a d'investigateur pour cette époque.");
+    const n = await addActors(liste);
+    if (!n) ui.notifications.info("Conversation : les investigateurs présents sont déjà dans la conversation.");
   }
 
   static #remove(ev, t) {

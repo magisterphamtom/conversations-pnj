@@ -21,9 +21,23 @@
     </div>
   </div>
 
+  <div class="cnv-inv">
+    <div class="cnv-inv-tete"><span><i class="fa-solid fa-user-group"></i> Investigateurs</span>
+      <button type="button" data-action="addPresents" data-tooltip="Ajouter les investigateurs des joueurs connectés"><i class="fa-solid fa-plug-circle-check"></i> Les présents</button></div>
+    <div class="cnv-inv-liste">
+      {{#each investigateurs as |v|}}
+        <button type="button" class="cnv-inv-p{{#if v.dans}} dans{{/if}}{{#if v.connecte}} connecte{{/if}}" data-action="toggleInv" data-uuid="{{v.uuid}}" data-tooltip="{{#if v.dans}}Retirer de la conversation{{else}}Ajouter à la conversation{{/if}}{{#if v.joueur}} · joué par {{v.joueur}}{{/if}}{{#if v.connecte}} (connecté){{/if}}" aria-pressed="{{#if v.dans}}true{{else}}false{{/if}}">
+          <img src="{{v.img}}" alt=""><span>{{v.name}}</span>{{#if v.dans}}<i class="fa-solid fa-check"></i>{{/if}}
+        </button>
+      {{else}}
+        <span class="cnv-inv-vide">Aucun investigateur de joueur pour cette époque.</span>
+      {{/each}}
+    </div>
+  </div>
+
   <div class="cnv-drop">
     <i class="fa-solid fa-hand-pointer"></i>
-    <span>Glisser ici des <b>acteurs</b>, des <b>jetons</b> ou un <b>dossier d'acteurs</b></span>
+    <span>Pour les PNJ : glisser ici des <b>acteurs</b>, des <b>jetons</b> ou un <b>dossier d'acteurs</b></span>
     <button type="button" data-action="addSelected"><i class="fa-solid fa-object-group"></i> Jetons sélectionnés</button>
   </div>
 

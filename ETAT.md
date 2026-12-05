@@ -22,3 +22,10 @@
 
 ## v1.3.1 (05/12/2026)
 - Nouvelle fonction `api.nouvelle(acteurs)` : démarre une conversation avec ces participants seulement (remplace les précédents). Utilisée par le bouton « Lancer la conversation » de la Régie du Gardien 0.5.0.
+
+## 1.4.0 — investigateurs prêts à cocher (2026-12-05)
+- Fenêtre « Conversation » (Gardien) : nouvelle section **Investigateurs** listant les personnages des joueurs de l'époque en cours (réglage de coc7-bascule-epoque `characters[joueur][époque]`, sinon acteurs `character` possédés par un joueur, filtrés par le drapeau d'époque `coc7-luck-tracker.era`).
+- Un clic sur une pastille ajoute ou retire l'investigateur ; doré + ✓ = dans la conversation ; liseré vert = joueur connecté ; info-bulle « joué par … ».
+- Bouton « Les présents » : ajoute d'un coup les investigateurs des joueurs connectés.
+- La zone de dépôt reste pour les PNJ (acteurs, jetons, dossiers).
+- Testé dans FoundyTest (s-conv-investigateurs : liste de 7, clic ajoute / retire, « Les présents », lisibilité, mise en page).

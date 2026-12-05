@@ -72,3 +72,6 @@ Idée originale : ConversationHUD par Saervicus. Code : MIT, magisterphamtom. Po
 
 ## Avec la Régie du Gardien (1.3.1)
 - Le bouton « Lancer la conversation » d'une scène du conducteur remplace les participants par les PNJ de la scène et démarre la conversation (`api.nouvelle(acteurs)`).
+
+## 👥 Investigateurs prêts à cocher (1.4.0)
+Dans la fenêtre **Conversation**, la section **Investigateurs** montre déjà les personnages de tes joueurs pour l'époque en cours. Clique sur un portrait pour le mettre dans la conversation (doré avec ✓), reclique pour l'enlever. **Les présents** ajoute tous les investigateurs des joueurs connectés (liseré vert). Plus besoin de glisser fiche ou jeton pour chaque joueur ; le glisser-déposer reste pour les PNJ.

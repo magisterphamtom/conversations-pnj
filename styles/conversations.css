@@ -481,3 +481,14 @@
 /* Un joueur qui parle sans avoir l'avant-scène reste bien visible */
 .cnv-p.cnv-talking.cnv-listening { filter: none; transform: scale(1); }
 @media (prefers-reduced-motion: reduce) { .cnv-voice i { animation: none; } }
+/* Investigateurs à cocher dans la fenêtre de conversation (1.4.0) */
+.cnv-inv { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--color-border, #777); border-radius: 6px; }
+.cnv-inv-tete { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.cnv-inv-tete button { margin-left: auto; width: auto; padding: 0 10px; text-transform: none; letter-spacing: 0; font-weight: 400; font-family: inherit; }
+.cnv-inv-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.cnv-manager .cnv-inv-p { position: relative; display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; min-height: 0; margin: 0; padding: 3px 10px 3px 3px; border-radius: 18px; font-family: inherit; font-size: 13px; opacity: .8; }
+.cnv-manager .cnv-inv-p img { width: 30px; height: 30px; border: 0; border-radius: 50%; object-fit: cover; object-position: top; }
+.cnv-manager .cnv-inv-p.connecte img { box-shadow: 0 0 0 2px #4caf50; }
+.cnv-manager .cnv-inv-p.dans { opacity: 1; border-color: #c9a24a; background: rgba(201, 162, 74, 0.2); font-weight: 600; }
+.cnv-manager .cnv-inv-p .fa-check { color: #c9a24a; }
+.cnv-inv-vide { font-size: 12px; opacity: .8; }
