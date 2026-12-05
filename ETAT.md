@@ -13,3 +13,12 @@
 - Orateur au clic, au clavier (AZERTY, pavé numérique), via le chat.
 - Présélections : enregistrer, charger, supprimer.
 - Position en haut : chevauchement éventuel avec la navigation des scènes.
+
+## v1.3.0 (13/11/2026) — voix des joueurs
+- Halo local `cnv-talking` (couleur du joueur, barres animées) sur chaque client, via `changeSpeakingStatus` de Speaking Status ; s'éteint 400 ms après la fin du son.
+- `voiceTake` : le portrait en avant ne change qu'après `voiceHold` (1,5 s) et jamais tant que l'orateur actuel parle encore ; l'attente se refait toutes les 300 ms.
+- Réglages monde : `voiceMode` (both / halo), `voiceStart` (450 ms), `voiceHold` (1,5 s).
+- Testé en simulation (node) : A prend la parole à 0,45 s, B en même temps attend que A se taise, un bruit de 200 ms ne change rien. À tester en vrai avec plusieurs joueurs au micro.
+
+## v1.3.1 (05/12/2026)
+- Nouvelle fonction `api.nouvelle(acteurs)` : démarre une conversation avec ces participants seulement (remplace les précédents). Utilisée par le bouton « Lancer la conversation » de la Régie du Gardien 0.5.0.

@@ -45,6 +45,15 @@ Réglages (Paramètres > Conversations) :
 | Quand le joueur se tait | Son portrait reste en avant (par défaut), retour à l'orateur précédent, ou plus personne. |
 | La voix du Gardien ramène le PNJ | Le dernier PNJ revient en avant quand le Gardien parle. |
 
+## Voix des joueurs : halo et portrait stable (nouveau en 1.3.0)
+
+Quand plusieurs joueurs parlent vite ou se coupent la parole :
+- **Un halo coloré** (à la couleur du joueur, avec de petites barres animées) s'allume sur le portrait de **chaque** joueur qui parle, y compris quand plusieurs parlent en même temps. C'est local à chaque écran : rien n'est envoyé sur le réseau.
+- **Le portrait en avant ne saute plus** : il ne change pas avant une durée minimale (1,5 s par défaut), et pas tant que celui qui le tient parle encore. Celui qui attendait le prend dès que l'autre se tait.
+- Il faut parler 450 ms (au lieu de 250) pour prendre la parole : les petits bruits ne comptent plus.
+
+Réglages (Paramètres > Conversations) : *Voix : que fait la parole des joueurs ?* (halo + portrait en avant, ou halo seulement), *durée avant de prendre la parole*, *durée minimale d'un portrait en avant*.
+
 ## Réglages
 - Monde : thème par défaut, orateur automatique.
 - Chaque utilisateur : position (haut, bas ou **libre**) et taille des portraits. En mode libre, la bande devient une petite fenêtre qu’on déplace par son titre, n’importe où sur l’écran ; sa position est mémorisée. Boutons − / + pour la taille, bouton flèches pour passer en mode libre, bouton pour réduire.
@@ -60,3 +69,6 @@ Manifeste : `https://github.com/magisterphamtom/conversations-pnj/releases/lates
 
 ## Crédits
 Idée originale : ConversationHUD par Saervicus. Code : MIT, magisterphamtom. Polices Limelight, Rajdhani, Inter : SIL OFL 1.1 (voir `fonts/`).
+
+## Avec la Régie du Gardien (1.3.1)
+- Le bouton « Lancer la conversation » d'une scène du conducteur remplace les participants par les PNJ de la scène et démarre la conversation (`api.nouvelle(acteurs)`).

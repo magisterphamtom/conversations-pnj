@@ -456,3 +456,28 @@
 .cnv-manager .cnv-tip { color: var(--at-muted); opacity: 1; }
 .cnv-manager .cnv-tip b { color: #ffd38a; }
 .cnv-manager .cnv-empty { color: var(--at-muted); }
+
+
+/* =================================================================== */
+/*  Halo « parle » (voix) : un liseré à la couleur du joueur + barres  */
+/*  Léger : seuls transform et opacité sont animés                     */
+/* =================================================================== */
+.cnv-voice {
+  position: absolute; top: 6px; right: 6px; z-index: 3;
+  display: none; align-items: flex-end; gap: 2px;
+  height: 18px; padding: 4px 5px; border-radius: 7px;
+  background: rgba(0, 0, 0, 0.7);
+}
+.cnv-voice i {
+  display: block; width: 3px; height: 100%; border-radius: 2px;
+  background: var(--cnv-voice, #7bd88f);
+  transform-origin: bottom; animation: cnv-eq 0.7s ease-in-out infinite alternate;
+}
+.cnv-voice i:nth-child(2) { animation-delay: 0.15s; }
+.cnv-voice i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes cnv-eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+.cnv-p.cnv-talking .cnv-voice { display: flex; }
+.cnv-p.cnv-talking { outline: 3px solid var(--cnv-voice, #7bd88f); outline-offset: 2px; border-radius: 6px; }
+/* Un joueur qui parle sans avoir l'avant-scène reste bien visible */
+.cnv-p.cnv-talking.cnv-listening { filter: none; transform: scale(1); }
+@media (prefers-reduced-motion: reduce) { .cnv-voice i { animation: none; } }

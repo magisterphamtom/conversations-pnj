@@ -72,6 +72,25 @@ Hooks.once("init", () => {
     hint: "Quand un joueur parle dans son micro, le portrait de son investigateur s'avance automatiquement. Nécessite le module Speaking Status, micro activé chez le joueur.",
     scope: "world", config: true, type: Boolean, default: true
   });
+  game.settings.register(ID, "voiceMode", {
+    name: "Voix : que fait la parole des joueurs ?",
+    hint: "Dans tous les cas, un halo coloré (couleur du joueur) s'allume sur le portrait de chaque joueur qui parle, même si plusieurs parlent en même temps.",
+    scope: "world", config: true, type: String,
+    choices: { both: "Halo + portrait mis en avant (stable)", halo: "Halo seulement (le Gardien garde la mise en avant)" },
+    default: "both"
+  });
+  game.settings.register(ID, "voiceStart", {
+    name: "Voix : durée avant de prendre la parole (ms)",
+    hint: "Il faut parler aussi longtemps pour que le portrait passe en avant. Plus c'est long, moins les petits bruits comptent.",
+    scope: "world", config: true, type: Number,
+    range: { min: 200, max: 1000, step: 50 }, default: 450
+  });
+  game.settings.register(ID, "voiceHold", {
+    name: "Voix : durée minimale d'un portrait en avant (s)",
+    hint: "Le portrait en avant ne change pas avant ce délai, et pas tant que celui qui le tient parle encore. Évite le va-et-vient quand on se coupe la parole.",
+    scope: "world", config: true, type: Number,
+    range: { min: 0, max: 5, step: 0.5 }, default: 1.5
+  });
   game.settings.register(ID, "voiceRelease", {
     name: "Quand le joueur se tait",
     hint: "Ce que devient la mise en avant quelques instants après la fin de sa phrase.",
@@ -127,7 +146,7 @@ Hooks.once("ready", () => {
   Stage.render();
   window.addEventListener("resize", foundry.utils.debounce(() => Stage.clamp(), 200));
   const mod = game.modules.get(ID);
-  if (mod) mod.api = { open: () => ManagerApp.toggle(), start, stop, setSpeaker, addActors, state: getState };
+  if (mod) mod.api = { open: () => ManagerApp.toggle(), start, stop, setSpeaker, addActors, nouvelle, state: getState };
 });
 
 /* ================================================================== */
@@ -178,6 +197,16 @@ function setSpeakerByIndex(i) {
   if (visible[i]) setSpeaker(visible[i].id);
 }
 
+/** Nouvelle conversation avec ces participants seulement (remplace les précédents) et la démarre. Utilisée par la Régie du Gardien. */
+async function nouvelle(docs) {
+  const participants = []; const vus = new Set();
+  for (const d of docs ?? []) { const p = participantFrom(d); if (!p || (p.actorUuid && vus.has(p.actorUuid))) continue; participants.push(p); if (p.actorUuid) vus.add(p.actorUuid); }
+  if (!participants.length) return ui.notifications.warn("Aucun participant pour la conversation.");
+  await setState({ participants, active: true, speaker: null });
+  if (game.settings.get(ID, "collapsed")) await game.settings.set(ID, "collapsed", false);
+  return participants.length;
+}
+
 async function start() {
   const state = getState();
   if (!state.participants.length) return ui.notifications.warn("Ajoutez au moins un participant à la conversation.");
@@ -209,9 +238,16 @@ Hooks.on("createChatMessage", (msg) => {
 /*  Orateur à la voix (signal « changeSpeakingStatus » de Speaking Status) */
 /* ================================================================== */
 
-const VOICE_START_MS = 250;   // il faut parler un quart de seconde pour prendre la parole (évite toux et bruits)
 const VOICE_RELEASE_MS = 1500;
-const voice = { timers: new Map(), prev: null, lastNpc: null };
+const VOICE_HALO_OFF_MS = 400;   // le halo s'éteint un instant après la fin du son (évite le scintillement)
+const voice = {
+  timers: new Map(), prev: null, lastNpc: null,
+  speaking: new Set(),            // ids des utilisateurs qui parlent en ce moment
+  talking: new Map(),             // id du participant -> couleur du halo (local, tous clients)
+  haloTimers: new Map(),
+  lastSwitch: 0, cur: null
+};
+const startMs = () => game.settings.get(ID, "voiceStart");
 
 /** Le participant qui représente ce joueur : son personnage, sinon un acteur dont il est propriétaire. */
 function participantForUser(user, state) {
@@ -232,7 +268,61 @@ function voiceLater(userId, ms, fn) {
   voice.timers.set(userId, setTimeout(() => { voice.timers.delete(userId); fn(); }, ms));
 }
 
+/** Le joueur propriétaire du participant (ou null). */
+function userOfParticipant(pid, state) {
+  return game.users.find((u) => !u.isGM && participantForUser(u, state)?.id === pid) ?? null;
+}
+
+/** Halo « parle » : purement local, sur chaque client, rien n'est envoyé. */
+function applyTalking(pid) {
+  const fig = document.querySelector(`#cnv-stage .cnv-p[data-id="${pid}"]`);
+  if (!fig) return;
+  const on = voice.talking.has(pid);
+  fig.classList.toggle("cnv-talking", on);
+  if (on) fig.style.setProperty("--cnv-voice", voice.talking.get(pid) || "#7bd88f");
+}
+
+function setTalking(user, speaking) {
+  try {
+    if (!user || user.isGM) return;
+    const p = participantForUser(user, getState());
+    if (!p) return;
+    clearTimeout(voice.haloTimers.get(p.id));
+    if (speaking) {
+      voice.haloTimers.delete(p.id);
+      voice.talking.set(p.id, user.color?.css ?? "#7bd88f");
+      applyTalking(p.id);
+    } else {
+      voice.haloTimers.set(p.id, setTimeout(() => {
+        voice.haloTimers.delete(p.id);
+        voice.talking.delete(p.id);
+        applyTalking(p.id);
+      }, VOICE_HALO_OFF_MS));
+    }
+  } catch (err) {
+    console.error(`${ID} | halo de voix`, err);
+  }
+}
+
+/** Prend la parole à la voix, sans faire sauter le portrait en avant : délai minimal, et pas tant que l'orateur actuel parle encore. */
+function voiceTake(userId) {
+  const s = getState();
+  const user = game.users.get(userId);
+  if (!s.active || !user || !voice.speaking.has(userId)) return;
+  const p = participantForUser(user, s);
+  if (!p || s.speaker === p.id) return;
+  const wait = voice.lastSwitch + game.settings.get(ID, "voiceHold") * 1000 - Date.now();
+  const cur = s.speaker && isPlayerParticipant(s.speaker, s) ? userOfParticipant(s.speaker, s) : null;
+  const curTalking = !!cur && cur.id !== userId && voice.speaking.has(cur.id);
+  if (wait > 0 || curTalking) return voiceLater(userId, Math.max(wait, 300), () => voiceTake(userId));
+  if (!isPlayerParticipant(s.speaker, s)) voice.prev = s.speaker;
+  voice.lastSwitch = Date.now();
+  setState({ speaker: p.id });
+}
+
 Hooks.on("changeSpeakingStatus", (user, speaking) => {
+  if (user) { if (speaking) voice.speaking.add(user.id); else voice.speaking.delete(user.id); }
+  setTalking(user, speaking);   // halo : sur tous les clients
   try {
     if (!game.users.activeGM?.isSelf) return;   // un seul client (le Gardien actif) décide
     if (!user) return;
@@ -242,7 +332,7 @@ Hooks.on("changeSpeakingStatus", (user, speaking) => {
     // Le Gardien parle : le dernier PNJ revient en avant
     if (user.isGM) {
       if (!speaking || !game.settings.get(ID, "gmVoice")) return clearTimeout(voice.timers.get(user.id));
-      return voiceLater(user.id, VOICE_START_MS, () => {
+      return voiceLater(user.id, startMs(), () => {
         const s = getState();
         const npc = voice.lastNpc;
         if (!s.active || !npc || s.speaker === npc || !s.participants.some((p) => p.id === npc)) return;
@@ -252,16 +342,12 @@ Hooks.on("changeSpeakingStatus", (user, speaking) => {
     }
 
     if (!game.settings.get(ID, "voiceSpeaker")) return;
+    if (game.settings.get(ID, "voiceMode") === "halo") return;   // halo seulement : le Gardien garde la main
     const p = participantForUser(user, state);
     if (!p) return;
 
     if (speaking) {
-      voiceLater(user.id, VOICE_START_MS, () => {
-        const s = getState();
-        if (!s.active || s.speaker === p.id) return;
-        if (!isPlayerParticipant(s.speaker, s)) voice.prev = s.speaker;
-        setState({ speaker: p.id });
-      });
+      voiceLater(user.id, startMs(), () => voiceTake(user.id));
     } else {
       const mode = game.settings.get(ID, "voiceRelease");
       if (mode === "stay") return clearTimeout(voice.timers.get(user.id));
@@ -281,6 +367,7 @@ Hooks.on("changeSpeakingStatus", (user, speaking) => {
 Hooks.on("updateSetting", (setting) => {
   if (setting.key !== `${ID}.state`) return;
   const s = getState();
+  if (s.speaker !== voice.cur) { voice.cur = s.speaker; voice.lastSwitch = Date.now(); }
   if (s.speaker && !isPlayerParticipant(s.speaker, s)) voice.lastNpc = s.speaker;
   if (!s.active) { voice.prev = null; voice.lastNpc = null; }
 });
@@ -330,10 +417,11 @@ const Stage = {
       const speaking = p.id === state.speaker;
       const name = p.unknown ? (isGM ? `${esc(p.name)} <i class="fa-solid fa-mask" title="Nom masqué aux joueurs"></i>` : "???") : esc(p.name);
       const key = isGM && i < MAX_KEYS ? `<span class="cnv-key" title="Maj + pavé numérique ${i + 1}">${i + 1}</span>` : "";
-      return `<figure class="cnv-p${speaking ? " cnv-speaking" : ""}${state.speaker && !speaking ? " cnv-listening" : ""}${p.hidden ? " cnv-hidden" : ""}${speaking && prevSpeaker !== p.id ? " cnv-new-speaker" : ""}"
-        data-id="${p.id}" style="--i:${i}" ${isGM ? `data-tooltip="Cliquer pour donner la parole"` : ""}>
+      const talking = voice.talking.has(p.id);
+      return `<figure class="cnv-p${talking ? " cnv-talking" : ""}${speaking ? " cnv-speaking" : ""}${state.speaker && !speaking ? " cnv-listening" : ""}${p.hidden ? " cnv-hidden" : ""}${speaking && prevSpeaker !== p.id ? " cnv-new-speaker" : ""}"
+        data-id="${p.id}" style="--i:${i}${talking ? `;--cnv-voice:${esc(voice.talking.get(p.id))}` : ""}" ${isGM ? `data-tooltip="Cliquer pour donner la parole"` : ""}>
         ${key}
-        <div class="cnv-frame"><img src="${esc(p.img)}" alt="" draggable="false"></div>
+        <div class="cnv-frame"><img src="${esc(p.img)}" alt="" draggable="false"><span class="cnv-voice" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <figcaption><span class="cnv-name">${name}</span>${p.subtitle && !p.unknown ? `<span class="cnv-sub">${esc(p.subtitle)}</span>` : ""}</figcaption>
         ${p.hidden ? `<span class="cnv-hidden-tag" title="Invisible pour les joueurs"><i class="fa-solid fa-eye-slash"></i></span>` : ""}
       </figure>`;
